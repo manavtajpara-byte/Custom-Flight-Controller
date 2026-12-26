@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Arduino Nano 8-Thruster Flight Controller — 2D Circuit Diagram</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .net-dim { opacity: 0.14; transition: opacity 0.2s ease; }
+    .net-active { opacity: 1; transition: opacity 0.2s ease; }
+    .wire { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    svg text { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; user-select: none; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: white !important; color: black !important; }
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-4 sm:p-6">
+  <div class="max-w-6xl mx-auto space-y-5">
+
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[var(--border)] pb-4">
+      <div>
+        <h1 class="text-xl sm:text-2xl font-semibold tracking-tight">Custom Flight Controller — 2D Circuit Diagram</h1>
+        <p class="text-sm text-[var(--muted-foreground)] mt-1">
+          Arduino Nano (ATmega328P) • MPU-6050 IMU • Magnetometer • I²C Pressure Sensor • 8× Thruster ESCs
+        </p>
+      </div>
+      <!-- Filter Controls -->
+      <div class="no-print flex flex-wrap items-center gap-1.5 text-xs">
+        <button data-filter="all" class="filter-btn px-3 py-1.5 rounded-md border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">All Nets</button>
+        <button data-filter="i2c" class="filter-btn px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:opacity-80">I²C Bus</button>
+        <button data-filter="pwm" class="filter-btn px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:opacity-80">8× Thrusters</button>
+        <button data-filter="pwr" class="filter-btn px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:opacity-80">Power & GND</button>
+      </div>
+    </div>
+
+    <!-- Legend -->
+    <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[var(--muted-foreground)]">
+      <span class="flex items-center gap-2"><span class="inline-block w-4 h-1 rounded bg-red-500"></span>Battery / +12V–14.8V (PDB)</span>
+      <span class="flex items-center gap-2"><span class="inline-block w-4 h-1 rounded bg-orange-400"></span>+5V Regulated (UBEC)</span>
+      <span class="flex items-center gap-2"><span class="inline-block w-4 h-1 rounded bg-sky-400"></span>+3.3V Logic (Sensors)</span>
+      <span class="flex items-center gap-2"><span class="inline-block w-4 h-1 rounded bg-emerald-400"></span>I²C SDA (A4)</span>
+      <span class="flex items-center gap-2"><span class="inline-block w-4 h-1 rounded bg-purple-400"></span>I²C SCL (A5)</span>
+      <span class="flex items-center gap-2"><span class="inline-block w-4 h-1 rounded bg-amber-300"></span>ESC Signal (D2–D9)</span>
+      <span class="flex items-center gap-2"><span class="inline-block w-4 h-1 rounded bg-zinc-400"></span>Common GND</span>
+    </div>
+
+    <!-- Schematic Container -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 overflow-x-auto shadow-sm">
+      <svg id="schematic" viewBox="0 0 1120 740" class="w-full min-w-[920px] h-auto" role="img" aria-label="2D Circuit Diagram of Arduino Nano 8-Thruster Flight Controller">
+        <defs>
+          <!-- Subtle grid background -->
+          <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+            <path d="M 20 0 L 0 0 0 20" fill="none" stroke="currentColor" stroke-opacity="0.06" stroke-width="1"/>
+          </pattern>
+        </defs>
+        <rect width="1120" height="740" fill="url(#grid)" rx="8"/>
+
+        <!-- ======================== -->
+        <!-- 1. I2C SENSORS (LEFT)    -->
+        <!-- ======================== -->
+
+        <!-- MPU-6050 -->
+        <g id="mod-mpu" class="net-i2c net-pwr">
+          <rect x="40" y="70" width="210" height="145" rx="8" fill="var(--background)" stroke="#38bdf8" stroke-width="2"/>
+          <rect x="40" y="70" width="210" height="28" rx="8" fill="#0284c7" fill-opacity="0.18"/>
+          <text x="145" y="89" text-anchor="middle" font-size="13" font-weight="bold" fill="var(--foreground)">MPU-6050 (IMU)</text>
+          <text x="145" y="114" text-anchor="middle" font-size="11" fill="var(--muted-foreground)">Addr: 0x68 (AD0→GND)</text>
+          <!-- Pins -->
+          <text x="238" y="135" text-anchor="end" font-size="12" fill="#fb923c">VCC (5V/3.3V)</text>
+          <circle cx="250" cy="131" r="4" fill="#fb923c"/>
+          <text x="238" y="158" text-anchor="end" font-size="12" fill="#a1a1aa">GND</text>
+          <circle cx="250" cy="154" r="4" fill="#a1a1aa"/>
+          <text x="238" y="181" text-anchor="end" font-size="12" fill="#c084fc">SCL</text>
+          <circle cx="250" cy="177" r="4" fill="#c084fc"/>
+          <text x="238" y="204" text-anchor="end" font-size="12" fill="#34d399">SDA</text>
+          <circle cx="250" cy="200" r="4" fill="#34d399"/>
+        </g>
+
+        <!-- Magnetometer -->
+        <g id="mod-mag" class="net-i2c net-pwr">
+          <rect x="40" y="255" width="210" height="145" rx="8" fill="var(--background)" stroke="#38bdf8" stroke-width="2"/>
+          <rect x="40" y="255" width="210" height="28" rx="8" fill="#0284c7" fill-opacity="0.18"/>
+          <text x="145" y="274" text-anchor="middle" font-size="13" font-weight="bold" fill="var(--foreground)">Magnetometer</text>
+          <text x="145" y="299" text-anchor="middle" font-size="11" fill="var(--muted-foreground)">QMC5883L (0x0D) / HMC5883L</text>
+          <!-- Pins -->
+          <text x="238" y="320" text-anchor="end" font-size="12" fill="#38bdf8">VCC (3.3V)</text>
+          <circle cx="250" cy="316" r="4" fill="#38bdf8"/>
+          <text x="238" y="343" text-anchor="end" font-size="12" fill="#a1a1aa">GND</text>
+          <circle cx="250" cy="339" r="4" fill="#a1a1aa"/>
+          <text x="238" y="366" text-anchor="end" font-size="12" fill="#c084fc">SCL</text>
+          <circle cx="250" cy="362" r="4" fill="#c084fc"/>
+          <text x="238" y="389" text-anchor="end" font-size="12" fill="#34d399">SDA</text>
+          <circle cx="250" cy="385" r="4" fill="#34d399"/>
+        </g>
+
+        <!-- Pressure Sensor -->
+        <g id="mod-baro" class="net-i2c net-pwr">
+          <rect x="40" y="440" width="210" height="145" rx="8" fill="var(--background)" stroke="#38bdf8" stroke-width="2"/>
+          <rect x="40" y="440" width="210" height="28" rx="8" fill="#0284c7" fill-opacity="0.18"/>
+          <text x="145" y="459" text-anchor="middle" font-size="13" font-weight="bold" fill="var(--foreground)">Pressure Sensor</text>
+          <text x="145" y="484" text-anchor="middle" font-size="11" fill="var(--muted-foreground)">MS5837 (0x76) / BMP280</text>
+          <!-- Pins -->
+          <text x="238" y="505" text-anchor="end" font-size="12" fill="#38bdf8">VCC (3.3V)</text>
+          <circle cx="250" cy="501" r="4" fill="#38bdf8"/>
+          <text x="238" y="528" text-anchor="end" font-size="12" fill="#a1a1aa">GND</text>
+          <circle cx="250" cy="524" r="4" fill="#a1a1aa"/>
+          <text x="238" y="551" text-anchor="end" font-size="12" fill="#c084fc">SCL</text>
+          <circle cx="250" cy="547" r="4" fill="#c084fc"/>
+          <text x="238" y="574" text-anchor="end" font-size="12" fill="#34d399">SDA</text>
+          <circle cx="250" cy="570" r="4" fill="#34d399"/>
+        </g>
+
+        <!-- Pull-up Resistors Box -->
+        <g id="mod-pullups" class="net-i2c">
+          <rect x="290" y="52" width="130" height="58" rx="6" fill="var(--background)" stroke="var(--border)" stroke-dasharray="4 3"/>
+          <text x="355" y="70" text-anchor="middle" font-size="11" font-weight="bold" fill="var(--foreground)">I²C Pull-Ups</text>
+          <text x="355" y="86" text-anchor="middle" font-size="11" fill="#c084fc">4.7kΩ → 3.3V (SCL)</text>
+          <text x="355" y="101" text-anchor="middle" font-size="11" fill="#34d399">4.7kΩ → 3.3V (SDA)</text>
+        </g>
+
+        <!-- ======================== -->
+        <!-- 2. ARDUINO NANO (CENTER) -->
+        <!-- ======================== -->
+        <g id="mod-nano">
+          <rect x="440" y="130" width="230" height="390" rx="10" fill="var(--background)" stroke="#6366f1" stroke-width="2.5"/>
+          <rect x="440" y="130" width="230" height="44" rx="10" fill="#6366f1" fill-opacity="0.18"/>
+          <!-- Mini USB stub -->
+          <rect x="525" y="112" width="60" height="20" rx="3" fill="var(--card)" stroke="#71717a" stroke-width="1.5"/>
+          <text x="555" y="126" text-anchor="middle" font-size="10" fill="var(--muted-foreground)">USB</text>
+          <text x="555" y="157" text-anchor="middle" font-size="15" font-weight="bold" fill="var(--foreground)">ARDUINO NANO</text>
+
+          <!-- Left Pins (Power & I2C) -->
+          <g class="net-pwr">
+            <circle cx="440" cy="210" r="4.5" fill="#fb923c"/>
+            <text x="452" y="214" font-size="12" font-weight="bold" fill="#fb923c">5V</text>
+
+            <circle cx="440" cy="245" r="4.5" fill="#38bdf8"/>
+            <text x="452" y="249" font-size="12" font-weight="bold" fill="#38bdf8">3V3</text>
+
+            <circle cx="440" cy="280" r="4.5" fill="#a1a1aa"/>
+            <text x="452" y="284" font-size="12" font-weight="bold" fill="#a1a1aa">GND</text>
+
+            <circle cx="440" cy="315" r="4.5" fill="#a1a1aa"/>
+            <text x="452" y="319" font-size="12" fill="#a1a1aa">GND</text>
+          </g>
+
+          <g class="net-i2c">
+            <circle cx="440" cy="395" r="4.5" fill="#c084fc"/>
+            <text x="452" y="399" font-size="12" font-weight="bold" fill="#c084fc">A5 (SCL)</text>
+
+            <circle cx="440" cy="435" r="4.5" fill="#34d399"/>
+            <text x="452" y="439" font-size="12" font-weight="bold" fill="#34d399">A4 (SDA)</text>
+          </g>
+
+          <!-- Note inside Nano -->
+          <text x="555" y="492" text-anchor="middle" font-size="11" fill="var(--muted-foreground)">ATmega328P • 5V Logic</text>
+          <text x="555" y="508" text-anchor="middle" font-size="10" fill="var(--muted-foreground)">Use Servo.h for D2–D9</text>
+
+          <!-- Right Pins (D2–D9 Thruster Signals) -->
+          <g class="net-pwm">
+            <circle cx="670" cy="200" r="4.5" fill="#fcd34d"/><text x="658" y="204" text-anchor="end" font-size="12" font-weight="bold" fill="#fcd34d">D2</text>
+            <circle cx="670" cy="235" r="4.5" fill="#fcd34d"/><text x="658" y="239" text-anchor="end" font-size="12" font-weight="bold" fill="#fcd34d">D3 (PWM)</text>
+            <circle cx="670" cy="270" r="4.5" fill="#fcd34d"/><text x="658" y="274" text-anchor="end" font-size="12" font-weight="bold" fill="#fcd34d">D4</text>
+            <circle cx="670" cy="305" r="4.5" fill="#fcd34d"/><text x="658" y="309" text-anchor="end" font-size="12" font-weight="bold" fill="#fcd34d">D5 (PWM)</text>
+            <circle cx="670" cy="340" r="4.5" fill="#fcd34d"/><text x="658" y="344" text-anchor="end" font-size="12" font-weight="bold" fill="#fcd34d">D6 (PWM)</text>
+            <circle cx="670" cy="375" r="4.5" fill="#fcd34d"/><text x="658" y="379" text-anchor="end" font-size="12" font-weight="bold" fill="#fcd34d">D7</text>
+            <circle cx="670" cy="410" r="4.5" fill="#fcd34d"/><text x="658" y="414" text-anchor="end" font-size="12" font-weight="bold" fill="#fcd34d">D8</text>
+            <circle cx="670" cy="445" r="4.5" fill="#fcd34d"/><text x="658" y="449" text-anchor="end" font-size="12" font-weight="bold" fill="#fcd34d">D9 (PWM)</text>
+          </g>
+        </g>
+
+        <!-- ======================== -->
+        <!-- 3. POWER SYSTEM (BOTTOM) -->
+        <!-- ======================== -->
+        <g id="mod-battery" class="net-pwr">
+          <rect x="40" y="620" width="210" height="82" rx="8" fill="var(--background)" stroke="#ef4444" stroke-width="2"/>
+          <text x="145" y="647" text-anchor="middle" font-size="13" font-weight="bold" fill="var(--foreground)">LiPo Battery</text>
+          <text x="145" y="667" text-anchor="middle" font-size="11" fill="var(--muted-foreground)">3S–4S (11.1V – 14.8V)</text>
+          <text x="145" y="685" text-anchor="middle" font-size="11" fill="#ef4444">Fuse + Main Switch</text>
+          <circle cx="250" cy="645" r="4" fill="#ef4444"/>
+          <circle cx="250" cy="680" r="4" fill="#a1a1aa"/>
+        </g>
+
+        <g id="mod-ubec" class="net-pwr">
+          <rect x="330" y="620" width="210" height="82" rx="8" fill="var(--background)" stroke="#fb923c" stroke-width="2"/>
+          <text x="435" y="647" text-anchor="middle" font-size="13" font-weight="bold" fill="var(--foreground)">5V UBEC / Buck</text>
+          <text x="435" y="667" text-anchor="middle" font-size="11" fill="var(--muted-foreground)">In: 11.1–14.8V → Out: 5V / 3A</text>
+          <text x="435" y="685" text-anchor="middle" font-size="11" fill="#fb923c">Powers Arduino Nano 5V</text>
+          <circle cx="330" cy="645" r="4" fill="#ef4444"/>
+          <circle cx="330" cy="680" r="4" fill="#a1a1aa"/>
+          <circle cx="540" cy="645" r="4" fill="#fb923c"/>
+          <circle cx="540" cy="680" r="4" fill="#a1a1aa"/>
+        </g>
+
+        <g id="mod-pdb" class="net-pwr">
+          <rect x="615" y="620" width="465" height="82" rx="8" fill="var(--background)" stroke="#ef4444" stroke-width="2"/>
+          <text x="847" y="647" text-anchor="middle" font-size="13" font-weight="bold" fill="var(--foreground)">Power Distribution Board (PDB)</text>
+          <text x="847" y="667" text-anchor="middle" font-size="11" fill="var(--muted-foreground)">High-current B+ (Red) &amp; GND (Black) to all 8 ESCs</text>
+          <text x="847" y="686" text-anchor="middle" font-size="11" fill="#a1a1aa">All GND rails tied together as Common Ground</text>
+        </g>
+
+        <!-- ======================== -->
+        <!-- 4. 8x THRUSTER ESCs      -->
+        <!-- ======================== -->
+        <g id="mod-escs">
+          <!-- ESC 1 to 8 generated cleanly -->
+          <!-- Column of 8 ESC blocks -->
+          <!-- Row y = 60 + i*66 -->
+          <g class="net-pwm net-pwr">
+            <!-- ESC 1 -->
+            <rect x="810" y="55" width="270" height="50" rx="6" fill="var(--background)" stroke="#fcd34d" stroke-width="1.8"/>
+            <text x="822" y="76" font-size="12" font-weight="bold" fill="var(--foreground)">ESC 1 → Thruster 1 (Front-Left)</text>
+            <text x="822" y="95" font-size="11" fill="var(--muted-foreground)">SIG: D2 • GND: Common • B+/B−: PDB</text>
+            <circle cx="810" cy="80" r="4" fill="#fcd34d"/>
+
+            <!-- ESC 2 -->
+            <rect x="810" y="121" width="270" height="50" rx="6" fill="var(--background)" stroke="#fcd34d" stroke-width="1.8"/>
+            <text x="822" y="142" font-size="12" font-weight="bold" fill="var(--foreground)">ESC 2 → Thruster 2 (Front-Right)</text>
+            <text x="822" y="161" font-size="11" fill="var(--muted-foreground)">SIG: D3 • GND: Common • B+/B−: PDB</text>
+            <circle cx="810" cy="146" r="4" fill="#fcd34d"/>
+
+            <!-- ESC 3 -->
+            <rect x="810" y="187" width="270" height="50" rx="6" fill="var(--background)" stroke="#fcd34d" stroke-width="1.8"/>
+            <text x="822" y="208" font-size="12" font-weight="bold" fill="var(--foreground)">ESC 3 → Thruster 3 (Rear-Left)</text>
+            <text x="822" y="227" font-size="11" fill="var(--muted-foreground)">SIG: D4 • GND: Common • B+/B−: PDB</text>
+            <circle cx="810" cy="212" r="4" fill="#fcd34d"/>
+
+            <!-- ESC 4 -->
+            <rect x="810" y="253" width="270" height="50" rx="6" fill="var(--background)" stroke="#fcd34d" stroke-width="1.8"/>
+            <text x="822" y="274" font-size="12" font-weight="bold" fill="var(--foreground)">ESC 4 → Thruster 4 (Rear-Right)</text>
+            <text x="822" y="293" font-size="11" fill="var(--muted-foreground)">SIG: D5 • GND: Common • B+/B−: PDB</text>
+            <circle cx="810" cy="278" r="4" fill="#fcd34d"/>
+
+            <!-- ESC 5 -->
+            <rect x="810" y="319" width="270" height="50" rx="6" fill="var(--background)" stroke="#fcd34d" stroke-width="1.8"/>
+            <text x="822" y="340" font-size="12" font-weight="bold" fill="var(--foreground)">ESC 5 → Thruster 5 (Vert-FL)</text>
+            <text x="822" y="359" font-size="11" fill="var(--muted-foreground)">SIG: D6 • GND: Common • B+/B−: PDB</text>
+            <circle cx="810" cy="344" r="4" fill="#fcd34d"/>
+
+            <!-- ESC 6 -->
+            <rect x="810" y="385" width="270" height="50" rx="6" fill="var(--background)" stroke="#fcd34d" stroke-width="1.8"/>
+            <text x="822" y="406" font-size="12" font-weight="bold" fill="var(--foreground)">ESC 6 → Thruster 6 (Vert-FR)</text>
+            <text x="822" y="425" font-size="11" fill="var(--muted-foreground)">SIG: D7 • GND: Common • B+/B−: PDB</text>
+            <circle cx="810" cy="410" r="4" fill="#fcd34d"/>
+
+            <!-- ESC 7 -->
+            <rect x="810" y="451" width="270" height="50" rx="6" fill="var(--background)" stroke="#fcd34d" stroke-width="1.8"/>
+            <text x="822" y="472" font-size="12" font-weight="bold" fill="var(--foreground)">ESC 7 → Thruster 7 (Vert-RL)</text>
+            <text x="822" y="491" font-size="11" fill="var(--muted-foreground)">SIG: D8 • GND: Common • B+/B−: PDB</text>
+            <circle cx="810" cy="476" r="4" fill="#fcd34d"/>
+
+            <!-- ESC 8 -->
+            <rect x="810" y="517" width="270" height="50" rx="6" fill="var(--background)" stroke="#fcd34d" stroke-width="1.8"/>
+            <text x="822" y="538" font-size="12" font-weight="bold" fill="var(--foreground)">ESC 8 → Thruster 8 (Vert-RR)</text>
+            <text x="822" y="557" font-size="11" fill="var(--muted-foreground)">SIG: D9 • GND: Common • B+/B−: PDB</text>
+            <circle cx="810" cy="542" r="4" fill="#fcd34d"/>
+          </g>
+        </g>
+
+        <!-- ======================== -->
+        <!-- 5. WIRING / NETS         -->
+        <!-- ======================== -->
+
+        <!-- I2C SDA (Green) Bus -->
+        <g class="net-i2c">
+          <path class="wire" stroke="#34d399" stroke-width="2.2" d="M 380 200 L 380 570"/>
+          <path class="wire" stroke="#34d399" stroke-width="2.2" d="M 250 200 L 380 200"/>
+          <path class="wire" stroke="#34d399" stroke-width="2.2" d="M 250 385 L 380 385"/>
+          <path class="wire" stroke="#34d399" stroke-width="2.2" d="M 250 570 L 380 570"/>
+          <path class="wire" stroke="#34d399" stroke-width="2.2" d="M 380 435 L 440 435"/>
+          <!-- Pull-up tap -->
+          <path class="wire" stroke="#34d399" stroke-width="1.6" stroke-dasharray="4 3" d="M 380 200 L 380 110"/>
+          <circle cx="380" cy="200" r="3.5" fill="#34d399"/>
+          <circle cx="380" cy="385" r="3.5" fill="#34d399"/>
+          <circle cx="380" cy="435" r="3.5" fill="#34d399"/>
+        </g>
+
+        <!-- I2C SCL (Purple) Bus -->
+        <g class="net-i2c">
+          <path class="wire" stroke="#c084fc" stroke-width="2.2" d="M 355 177 L 355 547"/>
+          <path class="wire" stroke="#c084fc" stroke-width="2.2" d="M 250 177 L 355 177"/>
+          <path class="wire" stroke="#c084fc" stroke-width="2.2" d="M 250 362 L 355 362"/>
+          <path class="wire" stroke="#c084fc" stroke-width="2.2" d="M 250 547 L 355 547"/>
+          <path class="wire" stroke="#c084fc" stroke-width="2.2" d="M 355 395 L 440 395"/>
+          <!-- Pull-up tap -->
+          <path class="wire" stroke="#c084fc" stroke-width="1.6" stroke-dasharray="4 3" d="M 355 177 L 355 110"/>
+          <circle cx="355" cy="177" r="3.5" fill="#c084fc"/>
+          <circle cx="355" cy="362" r="3.5" fill="#c084fc"/>
+          <circle cx="355" cy="395" r="3.5" fill="#c084fc"/>
+        </g>
+
+        <!-- Power: 3.3V Rail to Sensors -->
+        <g class="net-pwr">
+          <path class="wire" stroke="#38bdf8" stroke-width="2.2" d="M 440 245 L 305 245 L 305 501"/>
+          <path class="wire" stroke="#38bdf8" stroke-width="2.2" d="M 305 316 L 250 316"/>
+          <path class="wire" stroke="#38bdf8" stroke-width="2.2" d="M 305 501 L 250 501"/>
+          <circle cx="305" cy="316" r="3.5" fill="#38bdf8"/>
+
+          <!-- 5V Rail from UBEC to Nano + MPU-6050 -->
+          <path class="wire" stroke="#fb923c" stroke-width="2.4" d="M 540 645 L 575 645 L 575 595 L 405 595 L 405 210 L 440 210"/>
+          <path class="wire" stroke="#fb923c" stroke-width="2.0" d="M 405 210 L 405 131 L 250 131"/>
+          <circle cx="405" cy="210" r="3.5" fill="#fb923c"/>
+
+          <!-- Common GND Rail -->
+          <path class="wire" stroke="#a1a1aa" stroke-width="2.4" d="M 250 680 L 330 680"/>
+          <path class="wire" stroke="#a1a1aa" stroke-width="2.4" d="M 540 680 L 615 680"/>
+          <!-- GND to Sensors -->
+          <path class="wire" stroke="#a1a1aa" stroke-width="2" d="M 280 154 L 280 524"/>
+          <path class="wire" stroke="#a1a1aa" stroke-width="2" d="M 250 154 L 280 154"/>
+          <path class="wire" stroke="#a1a1aa" stroke-width="2" d="M 250 339 L 280 339"/>
+          <path class="wire" stroke="#a1a1aa" stroke-width="2" d="M 250 524 L 280 524"/>
+          <path class="wire" stroke="#a1a1aa" stroke-width="2" d="M 280 280 L 440 280"/>
+          <circle cx="280" cy="280" r="3.5" fill="#a1a1aa"/>
+          <circle cx="280" cy="339" r="3.5" fill="#a1a1aa"/>
+          <!-- GND tie from Nano to UBEC -->
+          <path class="wire" stroke="#a1a1aa" stroke-width="2" d="M 440 315 L 420 315 L 420 606 L 560 606 L 560 680"/>
+          <circle cx="560" cy="680" r="3.5" fill="#a1a1aa"/>
+
+          <!-- Battery B+ to UBEC & PDB -->
+          <path class="wire" stroke="#ef4444" stroke-width="3" d="M 250 645 L 330 645"/>
+          <path class="wire" stroke="#ef4444" stroke-width="3" d="M 295 645 L 295 612 L 615 612 L 615 636"/>
+          <circle cx="295" cy="645" r="3.5" fill="#ef4444"/>
+          <text x="455" y="608" text-anchor="middle" font-size="10" fill="#ef4444">Battery B+ (High Current)</text>
+
+          <!-- PDB power bus up to ESCs -->
+          <path class="wire" stroke="#ef4444" stroke-width="2.5" d="M 1095 620 L 1095 80"/>
+          <path class="wire" stroke="#a1a1aa" stroke-width="2.5" d="M 1106 620 L 1106 90"/>
+        </g>
+
+        <!-- 8x Thruster Signal Wires (D2–D9 to ESC 1–8) -->
+        <g class="net-pwm">
+          <path class="wire" stroke="#fcd34d" stroke-width="2" d="M 670 200 L 705 200 L 705 80 L 810 80"/>
+          <path class="wire" stroke="#fcd34d" stroke-width="2" d="M 670 235 L 720 235 L 720 146 L 810 146"/>
+          <path class="wire" stroke="#fcd34d" stroke-width="2" d="M 670 270 L 735 270 L 735 212 L 810 212"/>
+          <path class="wire" stroke="#fcd34d" stroke-width="2" d="M 670 305 L 750 305 L 750 278 L 810 278"/>
+          <path class="wire" stroke="#fcd34d" stroke-width="2" d="M 670 340 L 765 340 L 765 344 L 810 344"/>
+          <path class="wire" stroke="#fcd34d" stroke-width="2" d="M 670 375 L 750 375 L 750 410 L 810 410"/>
+          <path class="wire" stroke="#fcd34d" stroke-width="2" d="M 670 410 L 735 410 L 735 476 L 810 476"/>
+          <path class="wire" stroke="#fcd34d" stroke-width="2" d="M 670 445 L 720 445 L 720 542 L 810 542"/>
+        </g>
+      </svg>
+    </div>
+
+    <!-- Pin Mapping Table & Critical Notes -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <!-- I2C Sensors Table -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
+        <h2 class="text-sm font-semibold mb-3">I²C Sensor Wiring</h2>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs border-collapse">
+            <thead>
+              <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)] text-left">
+                <th class="py-1.5 pr-2">Module</th>
+                <th class="py-1.5 pr-2">VCC</th>
+                <th class="py-1.5 pr-2">GND</th>
+                <th class="py-1.5 pr-2">SDA</th>
+                <th class="py-1.5 pr-2">SCL</th>
+                <th class="py-1.5">I²C Addr</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--border)]">
+              <tr>
+                <td class="py-2 pr-2 font-medium">MPU-6050</td>
+                <td class="py-2 pr-2 text-orange-400">5V*</td>
+                <td class="py-2 pr-2">GND</td>
+                <td class="py-2 pr-2 text-emerald-400">A4</td>
+                <td class="py-2 pr-2 text-purple-400">A5</td>
+                <td class="py-2 font-mono">0x68</td>
+              </tr>
+              <tr>
+                <td class="py-2 pr-2 font-medium">Magnetometer</td>
+                <td class="py-2 pr-2 text-sky-400">3.3V</td>
+                <td class="py-2 pr-2">GND</td>
+                <td class="py-2 pr-2 text-emerald-400">A4</td>
+                <td class="py-2 pr-2 text-purple-400">A5</td>
+                <td class="py-2 font-mono">0x0D / 0x1E</td>
+              </tr>
+              <tr>
+                <td class="py-2 pr-2 font-medium">Pressure Sensor</td>
+                <td class="py-2 pr-2 text-sky-400">3.3V</td>
+                <td class="py-2 pr-2">GND</td>
+                <td class="py-2 pr-2 text-emerald-400">A4</td>
+                <td class="py-2 pr-2 text-purple-400">A5</td>
+                <td class="py-2 font-mono">0x76 / 0x77</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="text-[11px] text-[var(--muted-foreground)] mt-3">
+          *If using a bare 3.3V-only sensor (e.g., MS5837, BMP280 without onboard regulator/level shifter), use a <strong>bidirectional 5V↔3.3V I²C logic level shifter</strong> between Arduino A4/A5 and the 3.3V bus.
+        </p>
+      </div>
+
+      <!-- Critical Power Notes -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2.5">
+        <h2 class="text-sm font-semibold">Critical Build &amp; Safety Notes</h2>
+        <ul class="text-xs text-[var(--muted-foreground)] space-y-1.5 list-disc pl-4">
+          <li><strong class="text-[var(--foreground)]">Never power ESCs from Arduino 5V:</strong> Connect all 8 ESCs' thick red/black wires directly to the high-current Power Distribution Board (PDB).</li>
+          <li><strong class="text-[var(--foreground)]">Leave ESC BEC red wires disconnected:</strong> Only connect each ESC's <em>Signal</em> wire (D2–D9) and <em>GND</em> wire to the Arduino side so multiple BECs don't fight each other.</li>
+          <li><strong class="text-[var(--foreground)]">Common Ground is mandatory:</strong> Battery GND, PDB GND, 5V UBEC GND, Arduino GND, and all sensor/ESC GNDs must be tied together.</li>
+          <li><strong class="text-[var(--foreground)]">ESC Signal Library:</strong> Arduino Nano only has 6 hardware PWM pins, so use <code>Servo.h</code> with <code>writeMicroseconds(1000–2000)</code> to drive all 8 thrusters cleanly on <code>D2–D9</code>.</li>
+          <li><strong class="text-[var(--foreground)]">Test without propellers/thrusters wet:</strong> Verify I²C addresses with an I²C Scanner sketch before powering the PDB.</li>
+        </ul>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    const buttons = document.querySelectorAll('.filter-btn');
+    buttons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const filter = btn.dataset.filter;
+        buttons.forEach(b => {
+          const active = b === btn;
+          b.className = active
+            ? 'filter-btn px-3 py-1.5 rounded-md border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-medium'
+            : 'filter-btn px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:opacity-80';
+        });
+
+        const groups = document.querySelectorAll('#schematic .net-i2c, #schematic .net-pwm, #schematic .net-pwr');
+        groups.forEach(g => {
+          if (filter === 'all') {
+            g.classList.remove('net-dim');
+            g.classList.add('net-active');
+          } else {
+            const match = g.classList.contains('net-' + filter);
+            g.classList.toggle('net-dim', !match);
+            g.classList.toggle('net-active', match);
+          }
+        });
+      });
+    });
+  </script>
+</body>
+</html>
