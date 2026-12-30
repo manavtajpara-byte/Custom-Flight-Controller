@@ -29,8 +29,9 @@ const int ESC_MIN = 1100;
 const int ESC_MID = 1500;
 const int ESC_MAX = 1900;
 
-// -------- Sensors --------
+// -------- Sensors (A4=SDA, A5=SCL) --------
 const uint8_t MPU_ADDR = 0x68;
+uint8_t magAddr = 0x00; // Auto-detects HW-246: 0x0D (QMC5883L) or 0x1E (HMC5883L)
 MS5837 depthSensor;
 bool bar30Ok = false;
 
@@ -147,6 +148,27 @@ void setup() {
   Serial.setTimeout(10);
   Wire.begin();
   initMPU6050();
+
+  // Auto-detect HW-246 Magnetometer (0x0D = QMC5883L, 0x1E = HMC5883L)
+  Wire.beginTransmission(0x0D);
+  if (Wire.endTransmission() == 0) {
+    magAddr = 0x0D;
+    Wire.beginTransmission(0x0D);
+    Wire.write(0x09); Wire.write(0x1D);
+    Wire.endTransmission();
+    Serial.println(F("HW-246 Magnetometer (QMC5883L 0x0D) initialized."));
+  } else {
+    Wire.beginTransmission(0x1E);
+    if (Wire.endTransmission() == 0) {
+      magAddr = 0x1E;
+      Wire.beginTransmission(0x1E);
+      Wire.write(0x02); Wire.write(0x00);
+      Wire.endTransmission();
+      Serial.println(F("HW-246 Magnetometer (HMC5883L 0x1E) initialized."));
+    } else {
+      Serial.println(F("WARNING: HW-246 Magnetometer not found on A4/A5."));
+    }
+  }
 
   bar30Ok = depthSensor.init();
   if (bar30Ok) {
