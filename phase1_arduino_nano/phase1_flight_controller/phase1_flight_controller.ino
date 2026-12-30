@@ -5,7 +5,8 @@
  *   1. MPU-6050 Roll/Pitch stabilization
  *   2. Blue Robotics Bar30 (MS5837) Depth Hold
  *   3. Serial Command Control (115200 baud):
- *        C,surge,sway,heave,yaw   -> 6-DOF movement (-300 to +300 us)
+ *        C,surge,sway,heave,yaw   -> 6-DOF movement (-400 to +400 us)
+ *        P,power_limit            -> Set max thruster power limit (50..400 us)
  *        D,target_depth_m         -> Set target depth in meters (e.g. D,0.5)
  *        T,motor_num,pwm          -> Test single thruster 1-8 (e.g. T,1,1600)
  *        A                        -> Resume Auto-Stabilize mode
@@ -49,7 +50,7 @@ int testPwm = ESC_MID;
 
 float Kp_rp    = 1.5f;
 float Kp_depth = 150.0f;
-float maxCmd   = 250.0f;
+float maxCmd   = 200.0f; // Power limit (us) for high-current TD7 Pro thrusters (50..400)
 
 void initMPU6050() {
   Wire.beginTransmission(MPU_ADDR);
@@ -87,17 +88,28 @@ void stopAllThrusters() {
 }
 
 void writeThrusters(float surge, float sway, float heave, float rollCmd, float pitchCmd, float yawCmd) {
+  // Bhramaputra 4.0 3D Vectored 8-Thruster Mixing (All 8 thrusters active on every axis)
+  // Front (1-4 clockwise from Front-Left Top):  1:FL-Top(D2), 2:FR-Top(D3), 3:FR-Bot(D4), 4:FL-Bot(D5)
+  // Rear  (5-8 clockwise from Rear-Left Top):   5:RL-Top(D6), 6:RR-Top(D7), 7:RR-Bot(D8), 8:RL-Bot(D9)
   float m[8];
-  // Horizontal 45 deg vectored thrusters
-  m[0] =  surge + sway + yawCmd; // FL-Horiz (D2)
-  m[1] =  surge - sway - yawCmd; // FR-Horiz (D3)
-  m[2] =  surge - sway + yawCmd; // RL-Horiz (D4)
-  m[3] =  surge + sway - yawCmd; // RR-Horiz (D5)
-  // Vertical thrusters
-  m[4] =  heave + rollCmd + pitchCmd; // FL-Vert (D6)
-  m[5] =  heave - rollCmd + pitchCmd; // FR-Vert (D7)
-  m[6] =  heave + rollCmd - pitchCmd; // RL-Vert (D8)
-  m[7] =  heave - rollCmd - pitchCmd; // RR-Vert (D9)
+  m[0] = surge + sway + heave + rollCmd + pitchCmd + yawCmd; // 1: FL-Top (D2)
+  m[1] = surge - sway + heave - rollCmd + pitchCmd - yawCmd; // 2: FR-Top (D3)
+  m[2] = surge - sway + heave + rollCmd + pitchCmd - yawCmd; // 3: FR-Bot (D4)
+  m[3] = surge + sway + heave - rollCmd + pitchCmd + yawCmd; // 4: FL-Bot (D5)
+  m[4] = surge + sway + heave + rollCmd - pitchCmd - yawCmd; // 5: RL-Top (D6)
+  m[5] = surge - sway + heave - rollCmd - pitchCmd + yawCmd; // 6: RR-Top (D7)
+  m[6] = surge - sway + heave + rollCmd - pitchCmd + yawCmd; // 7: RR-Bot (D8)
+  m[7] = surge + sway + heave - rollCmd - pitchCmd - yawCmd; // 8: RL-Bot (D9)
+
+  // Scale down proportionally if any thruster exceeds maxCmd (TD7 Pro power cap)
+  float peak = 0.0f;
+  for (int i = 0; i < 8; i++) {
+    if (fabs(m[i]) > peak) peak = fabs(m[i]);
+  }
+  if (peak > maxCmd && peak > 0.0f) {
+    float scale = maxCmd / peak;
+    for (int i = 0; i < 8; i++) m[i] *= scale;
+  }
 
   for (int i = 0; i < 8; i++) {
     int pwm = constrain((int)(ESC_MID + m[i]), ESC_MIN, ESC_MAX);
@@ -134,6 +146,8 @@ void handleSerialCommands() {
     if (tok) cmdHeave = atof(tok);
     tok = strtok(NULL, ",");
     if (tok) cmdYaw = atof(tok);
+  } else if (cmd == 'P' || cmd == 'p') {
+    maxCmd = constrain(line.substring(2).toFloat(), 50.0f, 400.0f);
   } else if (cmd == 'D' || cmd == 'd') {
     targetDepthM = line.substring(2).toFloat();
   } else if (cmd == 'T' || cmd == 't') {

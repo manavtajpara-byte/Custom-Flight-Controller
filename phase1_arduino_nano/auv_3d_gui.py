@@ -80,6 +80,11 @@ class AUV3DGui:
         self.telem_lbl = tk.Label(right, text="Roll:  0.0°\nPitch: 0.0°\nDepth: 0.00 m\nPower: 150 us", fg="#f8fafc", bg="#0f172a", justify=tk.LEFT, font=("Consolas", 11), padx=10, pady=8)
         self.telem_lbl.pack(fill=tk.X, pady=(4, 12))
 
+        tk.Label(right, text="TD7 PRO POWER LIMIT (µs)", fg="#94a3b8", bg="#1e293b", font=("Consolas", 10, "bold")).pack(anchor=tk.W)
+        self.power_scale = tk.Scale(right, from_=50, to=400, orient=tk.HORIZONTAL, bg="#0f172a", fg="#f8fafc", troughcolor="#334155", highlightthickness=0, command=self._on_power_slider)
+        self.power_scale.set(self.power)
+        self.power_scale.pack(fill=tk.X, pady=(4, 10))
+
         tk.Label(right, text="8× THRUSTER PWM (1100–1900 µs)", fg="#94a3b8", bg="#1e293b", font=("Consolas", 10, "bold")).pack(anchor=tk.W)
         self.bar_canvas = tk.Canvas(right, width=310, height=250, bg="#0f172a", highlightthickness=0)
         self.bar_canvas.pack(pady=(6, 12))
@@ -124,6 +129,11 @@ class AUV3DGui:
             self.status_lbl.config(text=f"CONNECTED: {port}", fg="#4ade80")
         except Exception as e:
             self.status_lbl.config(text=f"ERR: {e}", fg="#f87171")
+
+    def _on_power_slider(self, val):
+        self.power = int(float(val))
+        if self.ser and self.ser.is_open:
+            self.ser.write(f"P,{self.power}\n".encode("ascii"))
 
     def _estop(self):
         self.surge = self.sway = self.heave = self.yaw = 0
