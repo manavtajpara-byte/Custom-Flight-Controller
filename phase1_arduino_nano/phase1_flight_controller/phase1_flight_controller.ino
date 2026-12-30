@@ -124,7 +124,16 @@ void handleSerialCommands() {
     Serial.println(F("MODE: AUTO-STABILIZE"));
   } else if (cmd == 'C' || cmd == 'c') {
     currentMode = MODE_AUTO;
-    sscanf(line.c_str() + 2, "%f,%f,%f,%f", &cmdSurge, &cmdSway, &cmdHeave, &cmdYaw);
+    char buf[48];
+    line.substring(2).toCharArray(buf, sizeof(buf));
+    char *tok = strtok(buf, ",");
+    if (tok) cmdSurge = atof(tok);
+    tok = strtok(NULL, ",");
+    if (tok) cmdSway = atof(tok);
+    tok = strtok(NULL, ",");
+    if (tok) cmdHeave = atof(tok);
+    tok = strtok(NULL, ",");
+    if (tok) cmdYaw = atof(tok);
   } else if (cmd == 'D' || cmd == 'd') {
     targetDepthM = line.substring(2).toFloat();
   } else if (cmd == 'T' || cmd == 't') {
