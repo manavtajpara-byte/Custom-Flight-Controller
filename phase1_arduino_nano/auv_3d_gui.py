@@ -1,0 +1,272 @@
+"""
+Bhramaputra 4.0 - Phase 1 Interactive 3D AUV GUI
+------------------------------------------------
+Features:
+  - Live 3D wireframe AUV visualization (Roll, Pitch, Depth)
+  - Real-time 8-Thruster PWM bar indicators (M1-M8)
+  - Game-style keyboard control (W/A/S/D, Q/E, R/F, SPACE, X)
+  - Connects to Arduino Nano over Serial (or runs in Simulation Mode if disconnected)
+
+Requirements:
+    pip install pyserial
+
+Usage:
+    python auv_3d_gui.py
+"""
+
+import math
+import time
+import tkinter as tk
+from tkinter import ttk
+import serial
+import serial.tools.list_ports
+
+
+class AUV3DGui:
+    def __init__(self, root: tk.Tk):
+        self.root = root
+        self.root.title("Bhramaputra 4.0 — Phase 1 3D Flight Controller GUI")
+        self.root.geometry("1020x640")
+        self.root.configure(bg="#0f172a")
+
+        self.ser = None
+        self.sim_mode = True
+        self.power = 150
+        self.surge = self.sway = self.heave = self.yaw = 0
+
+        self.roll = 0.0
+        self.pitch = 0.0
+        self.depth = 0.0
+        self.pwms = [1500] * 8
+
+        self._build_ui()
+        self._bind_keys()
+        self._refresh_ports()
+        self.root.after(30, self._update_loop)
+
+    def _build_ui(self):
+        # Top bar
+        top = tk.Frame(self.root, bg="#1e293b", padx=12, pady=8)
+        top.pack(fill=tk.X)
+
+        tk.Label(top, text="COM Port:", fg="#cbd5e1", bg="#1e293b", font=("Consolas", 10)).pack(side=tk.LEFT)
+        self.port_var = tk.StringVar()
+        self.port_combo = ttk.Combobox(top, textvariable=self.port_var, width=14, state="readonly")
+        self.port_combo.pack(side=tk.LEFT, padx=6)
+
+        tk.Button(top, text="Refresh", command=self._refresh_ports, bg="#334155", fg="white", relief=tk.FLAT, padx=8).pack(side=tk.LEFT, padx=2)
+        self.conn_btn = tk.Button(top, text="Connect", command=self._toggle_connect, bg="#0284c7", fg="white", relief=tk.FLAT, padx=10)
+        self.conn_btn.pack(side=tk.LEFT, padx=6)
+
+        self.status_lbl = tk.Label(top, text="MODE: SIMULATION (No Arduino)", fg="#38bdf8", bg="#1e293b", font=("Consolas", 10, "bold"))
+        self.status_lbl.pack(side=tk.LEFT, padx=14)
+
+        tk.Button(top, text="E-STOP (X)", command=self._estop, bg="#dc2626", fg="white", font=("Consolas", 10, "bold"), relief=tk.FLAT, padx=12).pack(side=tk.RIGHT)
+
+        # Main split
+        main = tk.Frame(self.root, bg="#0f172a")
+        main.pack(fill=tk.BOTH, expand=True, padx=12, pady=10)
+
+        # Left: 3D Canvas
+        self.canvas = tk.Canvas(main, width=620, height=500, bg="#020617", highlightthickness=1, highlightbackground="#334155")
+        self.canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+
+        # Right: Telemetry + 8 Thrusters
+        right = tk.Frame(main, width=340, bg="#1e293b", padx=12, pady=12)
+        right.pack(side=tk.RIGHT, fill=tk.Y, padx=(12, 0))
+        right.pack_propagate(False)
+
+        tk.Label(right, text="ATTITUDE & DEPTH", fg="#94a3b8", bg="#1e293b", font=("Consolas", 10, "bold")).pack(anchor=tk.W)
+        self.telem_lbl = tk.Label(right, text="Roll:  0.0°\nPitch: 0.0°\nDepth: 0.00 m\nPower: 150 us", fg="#f8fafc", bg="#0f172a", justify=tk.LEFT, font=("Consolas", 11), padx=10, pady=8)
+        self.telem_lbl.pack(fill=tk.X, pady=(4, 12))
+
+        tk.Label(right, text="8× THRUSTER PWM (1100–1900 µs)", fg="#94a3b8", bg="#1e293b", font=("Consolas", 10, "bold")).pack(anchor=tk.W)
+        self.bar_canvas = tk.Canvas(right, width=310, height=250, bg="#0f172a", highlightthickness=0)
+        self.bar_canvas.pack(pady=(6, 12))
+
+        controls_txt = (
+            "KEYBOARD CONTROLS:\n"
+            " W/S : Surge   | A/D : Sway\n"
+            " Q/E : Yaw     | R/F : Heave\n"
+            " +/- : Power   | SPACE : Hover\n"
+            " X   : E-STOP"
+        )
+        tk.Label(right, text=controls_txt, fg="#cbd5e1", bg="#0f172a", justify=tk.LEFT, font=("Consolas", 9), padx=10, pady=8).pack(fill=tk.X, side=tk.BOTTOM)
+
+    def _bind_keys(self):
+        self.root.bind("<KeyPress>", self._on_key)
+
+    def _refresh_ports(self):
+        ports = [p.device for p in serial.tools.list_ports.comports()]
+        self.port_combo["values"] = ports
+        if ports and not self.port_var.get():
+            self.port_var.set(ports[0])
+
+    def _toggle_connect(self):
+        if self.ser and self.ser.is_open:
+            self._estop()
+            self.ser.close()
+            self.ser = None
+            self.sim_mode = True
+            self.conn_btn.config(text="Connect", bg="#0284c7")
+            self.status_lbl.config(text="MODE: SIMULATION (No Arduino)", fg="#38bdf8")
+            return
+
+        port = self.port_var.get()
+        if not port:
+            return
+        try:
+            self.ser = serial.Serial(port, 115200, timeout=0.02)
+            time.sleep(2.0)
+            self.ser.reset_input_buffer()
+            self.sim_mode = False
+            self.conn_btn.config(text="Disconnect", bg="#475569")
+            self.status_lbl.config(text=f"CONNECTED: {port}", fg="#4ade80")
+        except Exception as e:
+            self.status_lbl.config(text=f"ERR: {e}", fg="#f87171")
+
+    def _estop(self):
+        self.surge = self.sway = self.heave = self.yaw = 0
+        self.pwms = [1500] * 8
+        if self.ser and self.ser.is_open:
+            self.ser.write(b"S\n")
+
+    def _on_key(self, event):
+        k = event.keysym.lower()
+        self.surge = self.sway = self.heave = self.yaw = 0
+
+        if k == "w":
+            self.surge = self.power
+        elif k == "s":
+            self.surge = -self.power
+        elif k == "a":
+            self.sway = -self.power
+        elif k == "d":
+            self.sway = self.power
+        elif k == "q":
+            self.yaw = -self.power
+        elif k == "e":
+            self.yaw = self.power
+        elif k == "r":
+            self.heave = self.power
+        elif k == "f":
+            self.heave = -self.power
+        elif k in ("plus", "equal"):
+            self.power = min(300, self.power + 25)
+            return
+        elif k == "minus":
+            self.power = max(50, self.power - 25)
+            return
+        elif k == "space":
+            pass
+        elif k == "x":
+            self._estop()
+            return
+        else:
+            return
+
+        if self.ser and self.ser.is_open:
+            cmd = f"C,{self.surge},{self.sway},{self.heave},{self.yaw}\n"
+            self.ser.write(cmd.encode("ascii"))
+
+    def _read_serial(self):
+        if self.ser and self.ser.is_open:
+            while self.ser.in_waiting:
+                line = self.ser.readline().decode("utf-8", errors="ignore").strip()
+                parts = line.split(",")
+                if len(parts) == 11:
+                    try:
+                        self.roll = float(parts[0])
+                        self.pitch = float(parts[1])
+                        self.depth = float(parts[2])
+                        self.pwms = [int(x) for x in parts[3:11]]
+                    except ValueError:
+                        pass
+        else:
+            # Smooth simulation response when no Arduino is connected
+            self.roll += (self.sway * 0.08 - self.roll) * 0.15
+            self.pitch += (-self.surge * 0.08 - self.pitch) * 0.15
+            self.depth = max(0.0, self.depth - self.heave * 0.0005)
+            m = [
+                self.surge + self.sway + self.yaw,
+                self.surge - self.sway - self.yaw,
+                self.surge - self.sway + self.yaw,
+                self.surge + self.sway - self.yaw,
+                self.heave, self.heave, self.heave, self.heave,
+            ]
+            self.pwms = [max(1100, min(1900, int(1500 + v))) for v in m]
+
+    def _draw_3d_auv(self):
+        c = self.canvas
+        c.delete("all")
+        w = c.winfo_width() or 620
+        h = c.winfo_height() or 500
+        cx, cy = w / 2, h / 2
+
+        # AUV box vertices (length=2.2, width=1.4, height=0.8)
+        verts = [
+            (-1.1, -0.7, -0.4), (1.1, -0.7, -0.4), (1.1, 0.7, -0.4), (-1.1, 0.7, -0.4),
+            (-1.1, -0.7,  0.4), (1.1, -0.7,  0.4), (1.1, 0.7,  0.4), (-1.1, 0.7,  0.4),
+            (1.45, 0.0, 0.0)  # Front nose pointer
+        ]
+        edges = [
+            (0,1),(1,2),(2,3),(3,0),
+            (4,5),(5,6),(6,7),(7,4),
+            (0,4),(1,5),(2,6),(3,7),
+            (1,8),(2,8),(5,8),(6,8)
+        ]
+
+        r = math.radians(self.roll)
+        p = math.radians(self.pitch)
+        cr, sr = math.cos(r), math.sin(r)
+        cp, sp = math.cos(p), math.sin(p)
+
+        proj = []
+        for x, y, z in verts:
+            # Rotate Roll (X) then Pitch (Y)
+            y1 = y * cr - z * sr
+            z1 = y * sr + z * cr
+            x2 = x * cp + z1 * sp
+            z2 = -x * sp + z1 * cp
+            # Perspective projection
+            scale = 180.0 / (4.5 - z2)
+            px = cx + x2 * scale * 1.4
+            py = cy - y1 * scale * 1.4
+            proj.append((px, py))
+
+        for i, (a, b) in enumerate(edges):
+            color = "#38bdf8" if i < 12 else "#f59e0b"
+            width = 2.5 if i < 12 else 2.0
+            c.create_line(proj[a][0], proj[a][1], proj[b][0], proj[b][1], fill=color, width=width)
+
+        c.create_text(14, 16, anchor=tk.W, text="BHRAMAPUTRA 4.0 — LIVE 3D ATTITUDE", fill="#94a3b8", font=("Consolas", 10, "bold"))
+
+    def _draw_bars(self):
+        bc = self.bar_canvas
+        bc.delete("all")
+        names = ["M1 FL-H", "M2 FR-H", "M3 RL-H", "M4 RR-H", "M5 FL-V", "M6 FR-V", "M7 RL-V", "M8 RR-V"]
+        for i, pwm in enumerate(self.pwms):
+            y = 12 + i * 29
+            bc.create_text(4, y + 8, anchor=tk.W, text=names[i], fill="#cbd5e1", font=("Consolas", 9))
+            bc.create_rectangle(75, y, 245, y + 16, fill="#1e293b", outline="#334155")
+            norm = (pwm - 1100) / 800.0
+            fill_x = 75 + norm * 170
+            color = "#4ade80" if pwm > 1510 else ("#f87171" if pwm < 1490 else "#64748b")
+            bc.create_line(160, y - 1, 160, y + 17, fill="#94a3b8")
+            bc.create_rectangle(min(160, fill_x), y + 2, max(160, fill_x), y + 14, fill=color, outline="")
+            bc.create_text(252, y + 8, anchor=tk.W, text=f"{pwm}", fill="#f8fafc", font=("Consolas", 9))
+
+    def _update_loop(self):
+        self._read_serial()
+        self._draw_3d_auv()
+        self._draw_bars()
+        self.telem_lbl.config(
+            text=f"Roll:  {self.roll:6.1f}°\nPitch: {self.pitch:6.1f}°\nDepth: {self.depth:6.2f} m\nPower: {self.power:4d} us"
+        )
+        self.root.after(30, self._update_loop)
+
+
+if __name__ == "__main__":
+    root = tk.Tk()
+    app = AUV3DGui(root)
+    root.mainloop()
