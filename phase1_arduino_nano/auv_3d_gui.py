@@ -199,8 +199,8 @@ class AUV3DGui:
     def _draw_3d_auv(self):
         c = self.canvas
         c.delete("all")
-        w = c.winfo_width() or 620
-        h = c.winfo_height() or 500
+        w = max(c.winfo_width(), 620)
+        h = max(c.winfo_height(), 500)
         cx, cy = w / 2, h / 2
 
         # AUV box vertices (length=2.2, width=1.4, height=0.8)
@@ -221,17 +221,28 @@ class AUV3DGui:
         cr, sr = math.cos(r), math.sin(r)
         cp, sp = math.cos(p), math.sin(p)
 
+        # Isometric camera angle so 3D depth is always visible at 0,0
+        vp = math.radians(-22.0)
+        vy = math.radians(28.0)
+        cvp, svp = math.cos(vp), math.sin(vp)
+        cvy, svy = math.cos(vy), math.sin(vy)
+
         proj = []
         for x, y, z in verts:
-            # Rotate Roll (X) then Pitch (Y)
+            # 1. AUV Roll (X) then Pitch (Y)
             y1 = y * cr - z * sr
             z1 = y * sr + z * cr
             x2 = x * cp + z1 * sp
             z2 = -x * sp + z1 * cp
+            # 2. Camera isometric view (Yaw then Pitch)
+            x3 = x2 * cvy - y1 * svy
+            y3 = x2 * svy + y1 * cvy
+            y4 = y3 * cvp - z2 * svp
+            z4 = y3 * svp + z2 * cvp
             # Perspective projection
-            scale = 180.0 / (4.5 - z2)
-            px = cx + x2 * scale * 1.4
-            py = cy - y1 * scale * 1.4
+            scale = 220.0 / (4.5 - z4)
+            px = cx + x3 * scale * 1.3
+            py = cy - y4 * scale * 1.3
             proj.append((px, py))
 
         for i, (a, b) in enumerate(edges):
