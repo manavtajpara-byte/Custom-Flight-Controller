@@ -38,6 +38,7 @@ bool bar30Ok = false;
 
 float roll = 0.0f, pitch = 0.0f;
 float currentDepthM = 0.0f, targetDepthM = 0.0f;
+float currentPressureMbar = 1013.25f, currentTempC = 25.0f;
 unsigned long lastTime = 0;
 
 // -------- Control & Mode --------
@@ -210,7 +211,7 @@ void setup() {
   delay(2000);
   lastTime = micros();
   Serial.println(F("Ready. Commands: C,surge,sway,heave,yaw | D,depth | T,1..8,pwm | A | S"));
-  Serial.println(F("Roll,Pitch,DepthM,M1,M2,M3,M4,M5,M6,M7,M8"));
+  Serial.println(F("Roll,Pitch,DepthM,PressureMbar,TempC,M1,M2,M3,M4,M5,M6,M7,M8"));
 }
 
 void loop() {
@@ -236,6 +237,8 @@ void loop() {
   if (bar30Ok) {
     depthSensor.read();
     currentDepthM = depthSensor.depth();
+    currentPressureMbar = depthSensor.pressure();
+    currentTempC = depthSensor.temperature();
     heaveTotal += constrain(Kp_depth * (targetDepthM - currentDepthM), -maxCmd, maxCmd);
   }
 
@@ -247,6 +250,10 @@ void loop() {
   Serial.print(pitch, 1);
   Serial.print(',');
   Serial.print(currentDepthM, 3);
+  Serial.print(',');
+  Serial.print(currentPressureMbar, 1);
+  Serial.print(',');
+  Serial.print(currentTempC, 1);
   Serial.print(',');
 
   writeThrusters(cmdSurge, cmdSway, heaveTotal, rollCmd, pitchCmd, cmdYaw);

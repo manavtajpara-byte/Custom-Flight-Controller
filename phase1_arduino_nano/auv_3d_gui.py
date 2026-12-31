@@ -38,6 +38,8 @@ class AUV3DGui:
         self.roll = 0.0
         self.pitch = 0.0
         self.depth = 0.0
+        self.pressure = 1013.25
+        self.temp_c = 25.0
         self.pwms = [1500] * 8
 
         self._build_ui()
@@ -77,8 +79,8 @@ class AUV3DGui:
         right.pack(side=tk.RIGHT, fill=tk.Y, padx=(12, 0))
         right.pack_propagate(False)
 
-        tk.Label(right, text="ATTITUDE & DEPTH", fg="#94a3b8", bg="#1e293b", font=("Consolas", 10, "bold")).pack(anchor=tk.W)
-        self.telem_lbl = tk.Label(right, text="Roll:  0.0°\nPitch: 0.0°\nDepth: 0.00 m\nPower: 150 us", fg="#f8fafc", bg="#0f172a", justify=tk.LEFT, font=("Consolas", 11), padx=10, pady=8)
+        tk.Label(right, text="ATTITUDE & PRESSURE (BAR30)", fg="#94a3b8", bg="#1e293b", font=("Consolas", 10, "bold")).pack(anchor=tk.W)
+        self.telem_lbl = tk.Label(right, text="Roll:  0.0°\nPitch: 0.0°\nDepth: 0.00 m\nPress: 1013.2 mbar\nTemp:  25.0 °C\nPower: 150 us", fg="#f8fafc", bg="#0f172a", justify=tk.LEFT, font=("Consolas", 10), padx=10, pady=6)
         self.telem_lbl.pack(fill=tk.X, pady=(4, 12))
 
         tk.Label(right, text="TD7 PRO POWER LIMIT (µs)", fg="#94a3b8", bg="#1e293b", font=("Consolas", 10, "bold")).pack(anchor=tk.W)
@@ -205,7 +207,17 @@ class AUV3DGui:
             while self.ser.in_waiting:
                 line = self.ser.readline().decode("utf-8", errors="ignore").strip()
                 parts = line.split(",")
-                if len(parts) == 11:
+                if len(parts) == 13:
+                    try:
+                        self.roll = float(parts[0])
+                        self.pitch = float(parts[1])
+                        self.depth = float(parts[2])
+                        self.pressure = float(parts[3])
+                        self.temp_c = float(parts[4])
+                        self.pwms = [int(x) for x in parts[5:13]]
+                    except ValueError:
+                        pass
+                elif len(parts) == 11:
                     try:
                         self.roll = float(parts[0])
                         self.pitch = float(parts[1])
@@ -303,7 +315,7 @@ class AUV3DGui:
         self._draw_3d_auv()
         self._draw_bars()
         self.telem_lbl.config(
-            text=f"Roll:  {self.roll:6.1f}°\nPitch: {self.pitch:6.1f}°\nDepth: {self.depth:6.2f} m\nPower: {self.power:4d} us"
+            text=f"Roll:  {self.roll:6.1f}°\nPitch: {self.pitch:6.1f}°\nDepth: {self.depth:6.2f} m\nPress: {self.pressure:6.1f} mbar\nTemp:  {self.temp_c:6.1f} °C\nPower: {self.power:4d} us"
         )
         self.root.after(30, self._update_loop)
 
