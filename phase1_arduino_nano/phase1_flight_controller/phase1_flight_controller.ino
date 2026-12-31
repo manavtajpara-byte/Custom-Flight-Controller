@@ -220,42 +220,53 @@ void loop() {
 
   unsigned long now = micros();
   float dt = (now - lastTime) * 1e-6f;
-  if (dt < 0.01f) return; // ~100 Hz
+  if (dt < 0.005f) return; // 5 ms tick (alternates MPU packet & BARO packet)
   lastTime = now;
 
   if (currentMode != MODE_AUTO) return;
 
-  float ax, ay, az, gx, gy, gz;
-  readMPU6050(ax, ay, az, gx, gy, gz);
+  static bool readMpuNext = true;
 
-  float accRoll  = atan2(ay, az) * 57.2958f;
-  float accPitch = atan2(-ax, sqrt(ay * ay + az * az)) * 57.2958f;
+  if (readMpuNext) {
+    // --- Packet 1 (5 ms): MPU-6050 + 8 Thrusters ---
+    float ax, ay, az, gx, gy, gz;
+    readMPU6050(ax, ay, az, gx, gy, gz);
 
-  roll  = 0.98f * (roll  + gx * dt) + 0.02f * accRoll;
-  pitch = 0.98f * (pitch + gy * dt) + 0.02f * accPitch;
+    float accRoll  = atan2(ay, az) * 57.2958f;
+    float accPitch = atan2(-ax, sqrt(ay * ay + az * az)) * 57.2958f;
 
-  float heaveTotal = cmdHeave;
-  if (bar30Ok) {
-    depthSensor.read();
-    currentDepthM = depthSensor.depth();
-    currentPressureMbar = depthSensor.pressure();
-    currentTempC = depthSensor.temperature();
-    heaveTotal += constrain(Kp_depth * (targetDepthM - currentDepthM), -maxCmd, maxCmd);
+    roll  = 0.98f * (roll  + gx * dt) + 0.02f * accRoll;
+    pitch = 0.98f * (pitch + gy * dt) + 0.02f * accPitch;
+
+    float heaveTotal = cmdHeave;
+    if (bar30Ok) {
+      heaveTotal += constrain(Kp_depth * (targetDepthM - currentDepthM), -maxCmd, maxCmd);
+    }
+
+    float rollCmd  = constrain(-Kp_rp * roll,  -maxCmd, maxCmd);
+    float pitchCmd = constrain(-Kp_rp * pitch, -maxCmd, maxCmd);
+
+    Serial.print(F("MPU,"));
+    Serial.print(roll, 1);
+    Serial.print(',');
+    Serial.print(pitch, 1);
+    Serial.print(',');
+    writeThrusters(cmdSurge, cmdSway, heaveTotal, rollCmd, pitchCmd, cmdYaw);
+  } else {
+    // --- Packet 2 (5 ms): Bar30 Pressure Sensor ---
+    if (bar30Ok) {
+      depthSensor.read();
+      currentDepthM = depthSensor.depth();
+      currentPressureMbar = depthSensor.pressure();
+      currentTempC = depthSensor.temperature();
+    }
+    Serial.print(F("BARO,"));
+    Serial.print(currentDepthM, 3);
+    Serial.print(',');
+    Serial.print(currentPressureMbar, 1);
+    Serial.print(',');
+    Serial.println(currentTempC, 1);
   }
 
-  float rollCmd  = constrain(-Kp_rp * roll,  -maxCmd, maxCmd);
-  float pitchCmd = constrain(-Kp_rp * pitch, -maxCmd, maxCmd);
-
-  Serial.print(roll, 1);
-  Serial.print(',');
-  Serial.print(pitch, 1);
-  Serial.print(',');
-  Serial.print(currentDepthM, 3);
-  Serial.print(',');
-  Serial.print(currentPressureMbar, 1);
-  Serial.print(',');
-  Serial.print(currentTempC, 1);
-  Serial.print(',');
-
-  writeThrusters(cmdSurge, cmdSway, heaveTotal, rollCmd, pitchCmd, cmdYaw);
+  readMpuNext = !readMpuNext;
 }

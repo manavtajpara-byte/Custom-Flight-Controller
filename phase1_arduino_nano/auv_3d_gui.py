@@ -213,23 +213,19 @@ class AUV3DGui:
                     line, self.rx_buf = self.rx_buf.split("\n", 1)
                     line = line.strip()
                     parts = line.split(",")
-                    if len(parts) == 13:
+                    if parts[0] == "MPU" and len(parts) == 11:
                         try:
-                            self.roll = float(parts[0])
-                            self.pitch = float(parts[1])
-                            self.depth = float(parts[2])
-                            self.pressure = float(parts[3])
-                            self.temp_c = float(parts[4])
-                            self.pwms = [int(x) for x in parts[5:13]]
+                            self.roll = float(parts[1])
+                            self.pitch = float(parts[2])
+                            self.pwms = [int(x) for x in parts[3:11]]
                             self.pkt_count += 1
                         except ValueError:
                             pass
-                    elif len(parts) == 11:
+                    elif parts[0] == "BARO" and len(parts) == 4:
                         try:
-                            self.roll = float(parts[0])
-                            self.pitch = float(parts[1])
-                            self.depth = float(parts[2])
-                            self.pwms = [int(x) for x in parts[3:11]]
+                            self.depth = float(parts[1])
+                            self.pressure = float(parts[2])
+                            self.temp_c = float(parts[3])
                             self.pkt_count += 1
                         except ValueError:
                             pass
