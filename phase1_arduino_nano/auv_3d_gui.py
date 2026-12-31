@@ -323,13 +323,17 @@ class AUV3DGui:
             bc.create_text(252, y + 8, anchor=tk.W, text=f"{pwm}", fill="#f8fafc", font=("Consolas", 9))
 
     def _update_loop(self):
-        self._read_serial()
-        self._draw_3d_auv()
-        self._draw_bars()
-        self.telem_lbl.config(
-            text=f"Roll:  {self.roll:6.1f}°\nPitch: {self.pitch:6.1f}°\nDepth: {self.depth:6.2f} m\nPress: {self.pressure:6.1f} mbar\nTemp:  {self.temp_c:6.1f} °C\nPower: {self.power:4d} us\nCh0(MPU):{self.mpu_pkts} Ch1(Baro):{self.baro_pkts}"
-        )
-        self.root.after(30, self._update_loop)
+        try:
+            self._read_serial()
+            self._draw_3d_auv()
+            self._draw_bars()
+            self.telem_lbl.config(
+                text=f"Roll:  {self.roll:6.1f}°\nPitch: {self.pitch:6.1f}°\nDepth: {self.depth:6.2f} m\nPress: {self.pressure:6.1f} mbar\nTemp:  {self.temp_c:6.1f} °C\nPower: {self.power:4d} us\nCh0(MPU):{self.mpu_pkts} Ch1(Baro):{self.baro_pkts}"
+            )
+        except Exception as e:
+            self.status_lbl.config(text=f"GUI ERR: {e}", fg="#f87171")
+        finally:
+            self.root.after(30, self._update_loop)
 
 
 if __name__ == "__main__":
