@@ -171,6 +171,7 @@ void setup() {
   Serial.begin(115200);
   Serial.setTimeout(10);
   Wire.begin();
+  Wire.setWireTimeout(3000, true); // Prevent I2C bus hang if Bar30/Mag is disconnected
   initMPU6050();
 
   // Auto-detect HW-246 Magnetometer (0x0D = QMC5883L, 0x1E = HMC5883L)
