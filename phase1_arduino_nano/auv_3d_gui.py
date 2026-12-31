@@ -41,7 +41,8 @@ class AUV3DGui:
         self.pressure = 1013.25
         self.temp_c = 25.0
         self.pwms = [1500] * 8
-        self.pkt_count = 0
+        self.mpu_pkts = 0
+        self.baro_pkts = 0
         self.rx_buf = ""
 
         self._build_ui()
@@ -218,7 +219,7 @@ class AUV3DGui:
                             self.roll = float(parts[1])
                             self.pitch = float(parts[2])
                             self.pwms = [int(x) for x in parts[3:11]]
-                            self.pkt_count += 1
+                            self.mpu_pkts += 1
                         except ValueError:
                             pass
                     elif parts[0] == "BARO" and len(parts) == 4:
@@ -226,7 +227,7 @@ class AUV3DGui:
                             self.depth = float(parts[1])
                             self.pressure = float(parts[2])
                             self.temp_c = float(parts[3])
-                            self.pkt_count += 1
+                            self.baro_pkts += 1
                         except ValueError:
                             pass
                     try:
@@ -326,7 +327,7 @@ class AUV3DGui:
         self._draw_3d_auv()
         self._draw_bars()
         self.telem_lbl.config(
-            text=f"Roll:  {self.roll:6.1f}°\nPitch: {self.pitch:6.1f}°\nDepth: {self.depth:6.2f} m\nPress: {self.pressure:6.1f} mbar\nTemp:  {self.temp_c:6.1f} °C\nPower: {self.power:4d} us  (Pkts:{self.pkt_count})"
+            text=f"Roll:  {self.roll:6.1f}°\nPitch: {self.pitch:6.1f}°\nDepth: {self.depth:6.2f} m\nPress: {self.pressure:6.1f} mbar\nTemp:  {self.temp_c:6.1f} °C\nPower: {self.power:4d} us\nCh0(MPU):{self.mpu_pkts} Ch1(Baro):{self.baro_pkts}"
         )
         self.root.after(30, self._update_loop)
 
