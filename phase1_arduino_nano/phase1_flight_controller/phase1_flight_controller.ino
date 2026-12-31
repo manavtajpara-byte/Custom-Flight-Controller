@@ -14,9 +14,9 @@
 #include <Servo.h>
 #include <math.h>
 
-// -------- Software I2C Pins (A5 = SDA, A4 = SCL) --------
-const uint8_t SDA_PIN = A5;
-const uint8_t SCL_PIN = A4;
+// -------- Software I2C Pins (Auto-detected in setup) --------
+uint8_t SDA_PIN = A5;
+uint8_t SCL_PIN = A4;
 
 // -------- ESC Pins (D2 to D9) --------
 const uint8_t ESC_PINS[8] = {2, 3, 4, 5, 6, 7, 8, 9};
@@ -265,8 +265,17 @@ void setup() {
   Serial.setTimeout(10);
   sdaHigh(); sclHigh();
 
-  for (uint8_t a = 0x70; a <= 0x77; a++) {
-    if (i2cPing(a)) { tcaAddr = a; break; }
+  // Auto-detect which analog pins have SDA/SCL + TCA9548A (0x70..0x77)
+  const uint8_t pairs[4][2] = {{A4, A5}, {A5, A4}, {A3, A4}, {A4, A3}};
+  bool foundTca = false;
+  for (int p = 0; p < 4 && !foundTca; p++) {
+    SDA_PIN = pairs[p][0];
+    SCL_PIN = pairs[p][1];
+    sdaHigh(); sclHigh();
+    delay(5);
+    for (uint8_t a = 0x70; a <= 0x77; a++) {
+      if (i2cPing(a)) { tcaAddr = a; foundTca = true; break; }
+    }
   }
 
   tcaSelect(0);
