@@ -30,11 +30,19 @@ const int ESC_MIN = 1100;
 const int ESC_MID = 1500;
 const int ESC_MAX = 1900;
 
-// -------- Sensors (A4=SDA, A5=SCL) --------
-const uint8_t MPU_ADDR = 0x68;
-uint8_t magAddr = 0x00; // Auto-detects HW-246: 0x0D (QMC5883L) or 0x1E (HMC5883L)
-MS5837 depthSensor;
+// -------- Sensors via TCA9548A Multiplexer (A4=SDA, A5=SCL) --------
+const uint8_t TCA_ADDR = 0x70;
+const uint8_t MPU_ADDR = 0x68; // Channel 0 of TCA9548A
+uint8_t magAddr = 0x00;        // Auto-detects HW-246: 0x0D or 0x1E
+MS5837 depthSensor;            // Channel 1 of TCA9548A
 bool bar30Ok = false;
+
+void tcaSelect(uint8_t ch) {
+  if (ch > 7) return;
+  Wire.beginTransmission(TCA_ADDR);
+  Wire.write(1 << ch);
+  Wire.endTransmission();
+}
 
 float roll = 0.0f, pitch = 0.0f;
 float currentDepthM = 0.0f, targetDepthM = 0.0f;
@@ -172,6 +180,7 @@ void setup() {
   Serial.setTimeout(10);
   Wire.begin();
   Wire.setWireTimeout(3000, true); // Prevent I2C bus hang if Bar30/Mag is disconnected
+  tcaSelect(0); // Channel 0: MPU-6050
   initMPU6050();
 
   // Auto-detect HW-246 Magnetometer (0x0D = QMC5883L, 0x1E = HMC5883L)
@@ -195,6 +204,7 @@ void setup() {
     }
   }
 
+  tcaSelect(1); // Channel 1: Blue Robotics Bar30
   bar30Ok = depthSensor.init();
   if (bar30Ok) {
     depthSensor.setModel(MS5837::MS5837_30BA);
@@ -228,7 +238,8 @@ void loop() {
   static bool readMpuNext = true;
 
   if (readMpuNext) {
-    // --- Packet 1 (5 ms): MPU-6050 + 8 Thrusters ---
+    // --- Packet 1 (5 ms): Channel 0 -> MPU-6050 + 8 Thrusters ---
+    tcaSelect(0);
     float ax, ay, az, gx, gy, gz;
     readMPU6050(ax, ay, az, gx, gy, gz);
 
@@ -253,8 +264,9 @@ void loop() {
     Serial.print(',');
     writeThrusters(cmdSurge, cmdSway, heaveTotal, rollCmd, pitchCmd, cmdYaw);
   } else {
-    // --- Packet 2 (5 ms): Bar30 Pressure Sensor ---
+    // --- Packet 2 (5 ms): Channel 1 -> Bar30 Pressure Sensor ---
     if (bar30Ok) {
+      tcaSelect(1);
       depthSensor.read();
       currentDepthM = depthSensor.depth();
       currentPressureMbar = depthSensor.pressure();
