@@ -31,15 +31,15 @@ const int ESC_MID = 1500;
 const int ESC_MAX = 1900;
 
 // -------- Sensors via TCA9548A Multiplexer (A4=SDA, A5=SCL) --------
-const uint8_t TCA_ADDR = 0x70;
-const uint8_t MPU_ADDR = 0x68; // Channel 0 of TCA9548A
+uint8_t tcaAddr = 0x70;        // Auto-detected in setup() from 0x70..0x77
+uint8_t mpuAddr = 0x68;        // Auto-detected in setup() (0x68 or 0x69)
 uint8_t magAddr = 0x00;        // Auto-detects HW-246: 0x0D or 0x1E
 MS5837 depthSensor;            // Channel 1 of TCA9548A
 bool bar30Ok = false;
 
 void tcaSelect(uint8_t ch) {
   if (ch > 7) return;
-  Wire.beginTransmission(TCA_ADDR);
+  Wire.beginTransmission(tcaAddr);
   Wire.write(1 << ch);
   Wire.endTransmission();
 }
@@ -62,17 +62,17 @@ float Kp_depth = 150.0f;
 float maxCmd   = 200.0f; // Power limit (us) for high-current TD7 Pro thrusters (50..400)
 
 void initMPU6050() {
-  Wire.beginTransmission(MPU_ADDR);
+  Wire.beginTransmission(mpuAddr);
   Wire.write(0x6B);
   Wire.write(0x00);
   Wire.endTransmission(true);
 }
 
 void readMPU6050(float &ax, float &ay, float &az, float &gx, float &gy, float &gz) {
-  Wire.beginTransmission(MPU_ADDR);
+  Wire.beginTransmission(mpuAddr);
   Wire.write(0x3B);
   Wire.endTransmission(false);
-  Wire.requestFrom(MPU_ADDR, (uint8_t)14, (uint8_t)true);
+  Wire.requestFrom(mpuAddr, (uint8_t)14, (uint8_t)true);
 
   int16_t rawAx = Wire.read() << 8 | Wire.read();
   int16_t rawAy = Wire.read() << 8 | Wire.read();
@@ -179,8 +179,23 @@ void setup() {
   Serial.begin(115200);
   Serial.setTimeout(10);
   Wire.begin();
+  Wire.setClock(100000);
   Wire.setWireTimeout(3000, true); // Prevent I2C bus hang if Bar30/Mag is disconnected
-  tcaSelect(0); // Channel 0: MPU-6050
+
+  // Auto-detect TCA9548A address (0x70..0x77)
+  for (uint8_t a = 0x70; a <= 0x77; a++) {
+    Wire.beginTransmission(a);
+    if (Wire.endTransmission() == 0) {
+      tcaAddr = a;
+      Serial.print(F("TCA9548A found at 0x"));
+      Serial.println(tcaAddr, HEX);
+      break;
+    }
+  }
+
+  tcaSelect(0); // Channel 0: Auto-detect MPU-6050 (0x68 or 0x69)
+  Wire.beginTransmission(0x69);
+  if (Wire.endTransmission() == 0) mpuAddr = 0x69;
   initMPU6050();
 
   // Auto-detect HW-246 Magnetometer (0x0D = QMC5883L, 0x1E = HMC5883L)
