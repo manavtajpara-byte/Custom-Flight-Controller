@@ -226,36 +226,44 @@ void writeThrusters(float surge, float sway, float heave, float rollCmd, float p
 }
 
 void handleSerialCommands() {
-  if (!Serial.available()) return;
-  String line = Serial.readStringUntil('\n');
-  line.trim();
-  if (line.length() == 0) return;
+  static char rxBuf[48];
+  static uint8_t rxIdx = 0;
 
-  char cmd = line.charAt(0);
-  if (cmd == 'S' || cmd == 's') {
-    currentMode = MODE_STOP;
-    cmdSurge = cmdSway = cmdHeave = cmdYaw = 0.0f;
-    stopAllThrusters();
-  } else if (cmd == 'A' || cmd == 'a') {
-    currentMode = MODE_AUTO;
-  } else if (cmd == 'C' || cmd == 'c') {
-    currentMode = MODE_AUTO;
-    char buf[48];
-    line.substring(2).toCharArray(buf, sizeof(buf));
-    char *tok = strtok(buf, ","); if (tok) cmdSurge = atof(tok);
-    tok = strtok(NULL, ",");       if (tok) cmdSway  = atof(tok);
-    tok = strtok(NULL, ",");       if (tok) cmdHeave = atof(tok);
-    tok = strtok(NULL, ",");       if (tok) cmdYaw   = atof(tok);
-  } else if (cmd == 'P' || cmd == 'p') {
-    maxCmd = constrain(line.substring(2).toFloat(), 50.0f, 400.0f);
-  } else if (cmd == 'D' || cmd == 'd') {
-    targetDepthM = line.substring(2).toFloat();
-  } else if (cmd == 'T' || cmd == 't') {
-    int mNum = 0, pwm = ESC_MID;
-    if (sscanf(line.c_str() + 2, "%d,%d", &mNum, &pwm) == 2 && mNum >= 1 && mNum <= 8) {
-      currentMode = MODE_TEST;
+  while (Serial.available()) {
+    char c = (char)Serial.read();
+    if (c == '\r') continue;
+    if (c != '\n') {
+      if (rxIdx < sizeof(rxBuf) - 1) rxBuf[rxIdx++] = c;
+      continue;
+    }
+    rxBuf[rxIdx] = '\0';
+    rxIdx = 0;
+    if (rxBuf[0] == '\0') return;
+
+    char cmd = rxBuf[0];
+    if (cmd == 'S' || cmd == 's') {
+      currentMode = MODE_STOP;
+      cmdSurge = cmdSway = cmdHeave = cmdYaw = 0.0f;
       stopAllThrusters();
-      thrusters[mNum - 1].writeMicroseconds(constrain(pwm, ESC_MIN, ESC_MAX));
+    } else if (cmd == 'A' || cmd == 'a') {
+      currentMode = MODE_AUTO;
+    } else if (cmd == 'C' || cmd == 'c') {
+      currentMode = MODE_AUTO;
+      char *tok = strtok(rxBuf + 2, ","); if (tok) cmdSurge = atof(tok);
+      tok = strtok(NULL, ",");             if (tok) cmdSway  = atof(tok);
+      tok = strtok(NULL, ",");             if (tok) cmdHeave = atof(tok);
+      tok = strtok(NULL, ",");             if (tok) cmdYaw   = atof(tok);
+    } else if (cmd == 'P' || cmd == 'p') {
+      maxCmd = constrain((float)atof(rxBuf + 2), 50.0f, 400.0f);
+    } else if (cmd == 'D' || cmd == 'd') {
+      targetDepthM = atof(rxBuf + 2);
+    } else if (cmd == 'T' || cmd == 't') {
+      int mNum = 0, pwm = ESC_MID;
+      if (sscanf(rxBuf + 2, "%d,%d", &mNum, &pwm) == 2 && mNum >= 1 && mNum <= 8) {
+        currentMode = MODE_TEST;
+        stopAllThrusters();
+        thrusters[mNum - 1].writeMicroseconds(constrain(pwm, ESC_MIN, ESC_MAX));
+      }
     }
   }
 }
