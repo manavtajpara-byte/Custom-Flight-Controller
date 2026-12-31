@@ -1,12 +1,13 @@
 /*
  * Bhramaputra 4.0 - Phase 1 Flight Controller (Arduino Nano)
  * ----------------------------------------------------------
- * Software I2C on A3 (SDA) and A4 (SCL) -> TCA9548A Multiplexer:
- *   - Channel 0: MPU-6050 IMU (0x68 / 0x69)
- *   - Channel 1: Blue Robotics Bar30 / MS5837-30BA (0x76)
+ * Direct I2C on A5 (SDA) and A4 (SCL) — No Multiplexer:
+ *   - MPU-6050 IMU (5V, 0x68/0x69)
+ *   - HW-246 Magnetometer (5V, 0x0D/0x1E)
+ *   - Hobbywater 30 Bar / MS5837-30BA (3.3V, 0x76)
  *
+ * Staggered reads: MPU @ 50 Hz (20 ms), Bar30 @ 10 Hz (100 ms)
  * Thrusters 1..8 connected sequentially to D2..D9 (Servo.h, 1100-1900 us)
- * Alternates 5 ms packets: MPU,... and BARO,...
  *
  * SAFETY: Remove propellers / test DRY first!
  */
@@ -14,9 +15,9 @@
 #include <Servo.h>
 #include <math.h>
 
-// -------- Software I2C Pins (Auto-detected in setup) --------
-uint8_t SDA_PIN = A5;
-uint8_t SCL_PIN = A4;
+// -------- Direct I2C Pins (A5 = SDA, A4 = SCL) --------
+const uint8_t SDA_PIN = A5;
+const uint8_t SCL_PIN = A4;
 
 // -------- ESC Pins (D2 to D9) --------
 const uint8_t ESC_PINS[8] = {2, 3, 4, 5, 6, 7, 8, 9};
@@ -272,25 +273,11 @@ void setup() {
   Serial.begin(115200);
   Serial.setTimeout(10);
   sdaHigh(); sclHigh();
+  delay(20);
 
-  // Auto-detect which analog pins have SDA/SCL + TCA9548A (0x70..0x77)
-  const uint8_t pairs[4][2] = {{A4, A5}, {A5, A4}, {A3, A4}, {A4, A3}};
-  bool foundTca = false;
-  for (int p = 0; p < 4 && !foundTca; p++) {
-    SDA_PIN = pairs[p][0];
-    SCL_PIN = pairs[p][1];
-    sdaHigh(); sclHigh();
-    delay(5);
-    for (uint8_t a = 0x70; a <= 0x77; a++) {
-      if (i2cPing(a)) { tcaAddr = a; foundTca = true; break; }
-    }
-  }
-
-  tcaSelect(0);
   if (i2cPing(0x69)) mpuAddr = 0x69;
   initMPU6050();
 
-  tcaSelect(1);
   bar30Ok = initBar30();
 
   for (int i = 0; i < 8; i++) {
@@ -307,39 +294,37 @@ void loop() {
 
   unsigned long now = micros();
   float dt = (now - lastTime) * 1e-6f;
-  if (dt < 0.005f) return;
+  if (dt < 0.02f) return; // 50 Hz (20 ms) loop for Nano stability
   lastTime = now;
 
   if (currentMode != MODE_AUTO) return;
 
-  static bool readMpuNext = true;
-  if (readMpuNext) {
-    tcaSelect(0);
-    float ax, ay, az, gx, gy, gz;
-    readMPU6050(ax, ay, az, gx, gy, gz);
+  // 1. Read MPU-6050 @ 50 Hz
+  float ax, ay, az, gx, gy, gz;
+  readMPU6050(ax, ay, az, gx, gy, gz);
 
-    float accRoll  = atan2(ay, az) * 57.2958f;
-    float accPitch = atan2(-ax, sqrt(ay * ay + az * az)) * 57.2958f;
+  float accRoll  = atan2(ay, az) * 57.2958f;
+  float accPitch = atan2(-ax, sqrt(ay * ay + az * az)) * 57.2958f;
 
-    roll  = 0.98f * (roll  + gx * dt) + 0.02f * accRoll;
-    pitch = 0.98f * (pitch + gy * dt) + 0.02f * accPitch;
+  roll  = 0.98f * (roll  + gx * dt) + 0.02f * accRoll;
+  pitch = 0.98f * (pitch + gy * dt) + 0.02f * accPitch;
 
-    float heaveTotal = cmdHeave;
-    if (bar30Ok) heaveTotal += constrain(Kp_depth * (targetDepthM - currentDepthM), -maxCmd, maxCmd);
+  float heaveTotal = cmdHeave;
+  if (bar30Ok) heaveTotal += constrain(Kp_depth * (targetDepthM - currentDepthM), -maxCmd, maxCmd);
 
-    Serial.print(F("MPU,"));
-    Serial.print(roll, 1); Serial.print(',');
-    Serial.print(pitch, 1); Serial.print(',');
-    writeThrusters(cmdSurge, cmdSway, heaveTotal, constrain(-Kp_rp * roll, -maxCmd, maxCmd), constrain(-Kp_rp * pitch, -maxCmd, maxCmd), cmdYaw);
-  } else {
-    if (bar30Ok) {
-      tcaSelect(1);
-      readBar30();
-    }
+  Serial.print(F("MPU,"));
+  Serial.print(roll, 1); Serial.print(',');
+  Serial.print(pitch, 1); Serial.print(',');
+  writeThrusters(cmdSurge, cmdSway, heaveTotal, constrain(-Kp_rp * roll, -maxCmd, maxCmd), constrain(-Kp_rp * pitch, -maxCmd, maxCmd), cmdYaw);
+
+  // 2. Read Hobbywater 30 Bar @ 10 Hz (every 5th loop = 100 ms)
+  static uint8_t div5 = 0;
+  if (++div5 >= 5) {
+    div5 = 0;
+    if (bar30Ok) readBar30();
     Serial.print(F("BARO,"));
     Serial.print(currentDepthM, 3); Serial.print(',');
     Serial.print(currentPressureMbar, 1); Serial.print(',');
     Serial.println(currentTempC, 1);
   }
-  readMpuNext = !readMpuNext;
 }
