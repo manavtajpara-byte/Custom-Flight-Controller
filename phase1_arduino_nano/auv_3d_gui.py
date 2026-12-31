@@ -42,6 +42,7 @@ class AUV3DGui:
         self.temp_c = 25.0
         self.pwms = [1500] * 8
         self.pkt_count = 0
+        self.rx_buf = ""
 
         self._build_ui()
         self._bind_keys()
@@ -205,29 +206,33 @@ class AUV3DGui:
 
     def _read_serial(self):
         if self.ser and self.ser.is_open:
-            while self.ser.in_waiting:
-                line = self.ser.readline().decode("utf-8", errors="ignore").strip()
-                parts = line.split(",")
-                if len(parts) == 13:
-                    try:
-                        self.roll = float(parts[0])
-                        self.pitch = float(parts[1])
-                        self.depth = float(parts[2])
-                        self.pressure = float(parts[3])
-                        self.temp_c = float(parts[4])
-                        self.pwms = [int(x) for x in parts[5:13]]
-                        self.pkt_count += 1
-                    except ValueError:
-                        pass
-                elif len(parts) == 11:
-                    try:
-                        self.roll = float(parts[0])
-                        self.pitch = float(parts[1])
-                        self.depth = float(parts[2])
-                        self.pwms = [int(x) for x in parts[3:11]]
-                        self.pkt_count += 1
-                    except ValueError:
-                        pass
+            waiting = self.ser.in_waiting
+            if waiting:
+                self.rx_buf += self.ser.read(waiting).decode("utf-8", errors="ignore")
+                while "\n" in self.rx_buf:
+                    line, self.rx_buf = self.rx_buf.split("\n", 1)
+                    line = line.strip()
+                    parts = line.split(",")
+                    if len(parts) == 13:
+                        try:
+                            self.roll = float(parts[0])
+                            self.pitch = float(parts[1])
+                            self.depth = float(parts[2])
+                            self.pressure = float(parts[3])
+                            self.temp_c = float(parts[4])
+                            self.pwms = [int(x) for x in parts[5:13]]
+                            self.pkt_count += 1
+                        except ValueError:
+                            pass
+                    elif len(parts) == 11:
+                        try:
+                            self.roll = float(parts[0])
+                            self.pitch = float(parts[1])
+                            self.depth = float(parts[2])
+                            self.pwms = [int(x) for x in parts[3:11]]
+                            self.pkt_count += 1
+                        except ValueError:
+                            pass
                     try:
                         self.roll = float(parts[0])
                         self.pitch = float(parts[1])
