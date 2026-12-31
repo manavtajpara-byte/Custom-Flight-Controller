@@ -213,7 +213,11 @@ class AUV3DGui:
                 while "\n" in self.rx_buf:
                     line, self.rx_buf = self.rx_buf.split("\n", 1)
                     line = line.strip()
+                    if not line:
+                        continue
                     parts = line.split(",")
+                    if not parts:
+                        continue
                     if parts[0] == "MPU" and len(parts) == 11:
                         try:
                             self.roll = float(parts[1])
@@ -311,7 +315,8 @@ class AUV3DGui:
         bc = self.bar_canvas
         bc.delete("all")
         names = ["M1 FL-H", "M2 FR-H", "M3 RL-H", "M4 RR-H", "M5 FL-V", "M6 FR-V", "M7 RL-V", "M8 RR-V"]
-        for i, pwm in enumerate(self.pwms):
+        pwms = self.pwms if len(self.pwms) == 8 else [1500] * 8
+        for i, pwm in enumerate(pwms):
             y = 12 + i * 29
             bc.create_text(4, y + 8, anchor=tk.W, text=names[i], fill="#cbd5e1", font=("Consolas", 9))
             bc.create_rectangle(75, y, 245, y + 16, fill="#1e293b", outline="#334155")
