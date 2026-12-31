@@ -41,6 +41,7 @@ class AUV3DGui:
         self.pressure = 1013.25
         self.temp_c = 25.0
         self.pwms = [1500] * 8
+        self.pkt_count = 0
 
         self._build_ui()
         self._bind_keys()
@@ -215,9 +216,18 @@ class AUV3DGui:
                         self.pressure = float(parts[3])
                         self.temp_c = float(parts[4])
                         self.pwms = [int(x) for x in parts[5:13]]
+                        self.pkt_count += 1
                     except ValueError:
                         pass
                 elif len(parts) == 11:
+                    try:
+                        self.roll = float(parts[0])
+                        self.pitch = float(parts[1])
+                        self.depth = float(parts[2])
+                        self.pwms = [int(x) for x in parts[3:11]]
+                        self.pkt_count += 1
+                    except ValueError:
+                        pass
                     try:
                         self.roll = float(parts[0])
                         self.pitch = float(parts[1])
@@ -315,7 +325,7 @@ class AUV3DGui:
         self._draw_3d_auv()
         self._draw_bars()
         self.telem_lbl.config(
-            text=f"Roll:  {self.roll:6.1f}°\nPitch: {self.pitch:6.1f}°\nDepth: {self.depth:6.2f} m\nPress: {self.pressure:6.1f} mbar\nTemp:  {self.temp_c:6.1f} °C\nPower: {self.power:4d} us"
+            text=f"Roll:  {self.roll:6.1f}°\nPitch: {self.pitch:6.1f}°\nDepth: {self.depth:6.2f} m\nPress: {self.pressure:6.1f} mbar\nTemp:  {self.temp_c:6.1f} °C\nPower: {self.power:4d} us  (Pkts:{self.pkt_count})"
         )
         self.root.after(30, self._update_loop)
 
