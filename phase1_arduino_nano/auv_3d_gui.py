@@ -33,6 +33,7 @@ class AUV3DGui:
         self.sim_mode = True
         self.power = 150
         self.surge = self.sway = self.heave = self.yaw = 0
+        self.held_keys = set()
 
         self.roll = 0.0
         self.pitch = 0.0
@@ -99,7 +100,9 @@ class AUV3DGui:
         tk.Label(right, text=controls_txt, fg="#cbd5e1", bg="#0f172a", justify=tk.LEFT, font=("Consolas", 9), padx=10, pady=8).pack(fill=tk.X, side=tk.BOTTOM)
 
     def _bind_keys(self):
-        self.root.bind("<KeyPress>", self._on_key)
+        self.root.bind("<KeyPress>", self._on_key_press)
+        self.root.bind("<KeyRelease>", self._on_key_release)
+        self.root.bind("<FocusOut>", self._on_focus_out)
 
     def _refresh_ports(self):
         ports = [p.device for p in serial.tools.list_ports.comports()]
@@ -141,43 +144,61 @@ class AUV3DGui:
         if self.ser and self.ser.is_open:
             self.ser.write(b"S\n")
 
-    def _on_key(self, event):
-        k = event.keysym.lower()
+    def _update_motion_from_keys(self):
         self.surge = self.sway = self.heave = self.yaw = 0
-
-        if k == "w":
-            self.surge = self.power
-        elif k == "s":
-            self.surge = -self.power
-        elif k == "a":
-            self.sway = -self.power
-        elif k == "d":
-            self.sway = self.power
-        elif k == "q":
-            self.yaw = -self.power
-        elif k == "e":
-            self.yaw = self.power
-        elif k == "r":
-            self.heave = self.power
-        elif k == "f":
-            self.heave = -self.power
-        elif k in ("plus", "equal"):
-            self.power = min(300, self.power + 25)
-            return
-        elif k == "minus":
-            self.power = max(50, self.power - 25)
-            return
-        elif k == "space":
-            pass
-        elif k == "x":
-            self._estop()
-            return
-        else:
-            return
+        if "w" in self.held_keys:
+            self.surge += self.power
+        if "s" in self.held_keys:
+            self.surge -= self.power
+        if "a" in self.held_keys:
+            self.sway -= self.power
+        if "d" in self.held_keys:
+            self.sway += self.power
+        if "q" in self.held_keys:
+            self.yaw -= self.power
+        if "e" in self.held_keys:
+            self.yaw += self.power
+        if "r" in self.held_keys:
+            self.heave += self.power
+        if "f" in self.held_keys:
+            self.heave -= self.power
 
         if self.ser and self.ser.is_open:
             cmd = f"C,{self.surge},{self.sway},{self.heave},{self.yaw}\n"
             self.ser.write(cmd.encode("ascii"))
+
+    def _on_key_press(self, event):
+        k = event.keysym.lower()
+        if k in ("plus", "equal"):
+            self.power = min(400, self.power + 25)
+            self.power_scale.set(self.power)
+            return
+        if k == "minus":
+            self.power = max(50, self.power - 25)
+            self.power_scale.set(self.power)
+            return
+        if k == "x":
+            self.held_keys.clear()
+            self._estop()
+            return
+        if k == "space":
+            self.held_keys.clear()
+            self._update_motion_from_keys()
+            return
+        if k in ("w", "s", "a", "d", "q", "e", "r", "f") and k not in self.held_keys:
+            self.held_keys.add(k)
+            self._update_motion_from_keys()
+
+    def _on_key_release(self, event):
+        k = event.keysym.lower()
+        if k in self.held_keys:
+            self.held_keys.discard(k)
+            self._update_motion_from_keys()
+
+    def _on_focus_out(self, _event):
+        if self.held_keys:
+            self.held_keys.clear()
+            self._update_motion_from_keys()
 
     def _read_serial(self):
         if self.ser and self.ser.is_open:
