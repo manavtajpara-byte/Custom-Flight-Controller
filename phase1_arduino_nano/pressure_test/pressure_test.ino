@@ -31,7 +31,34 @@ void setup() {
   Wire.begin();
   Wire.setWireTimeout(3000, true);
 
-  Serial.println(F("Bhramaputra 4.0 - Bar30 Pressure Sensor Test via HW-617 (Ch 1)"));
+  Serial.println(F("Bhramaputra 4.0 - Bar30 Pressure Sensor Test via HW-617"));
+
+  // 1. Check if HW-617 (0x70..0x77) is responding on A4(SDA)/A5(SCL)
+  uint8_t foundMux = 0;
+  for (uint8_t a = 0x70; a <= 0x77; a++) {
+    Wire.beginTransmission(a);
+    if (Wire.endTransmission() == 0) {
+      foundMux = a;
+      break;
+    }
+  }
+
+  if (foundMux == 0) {
+    Serial.println(F("ERROR: HW-617 Multiplexer NOT found on A4(SDA)/A5(SCL)!"));
+  } else {
+    Serial.print(F("HW-617 found at 0x"));
+    Serial.println(foundMux, HEX);
+    for (uint8_t ch = 0; ch < 8; ch++) {
+      Wire.beginTransmission(foundMux);
+      Wire.write(1 << ch);
+      Wire.endTransmission();
+      Wire.beginTransmission(0x76);
+      if (Wire.endTransmission() == 0) {
+        Serial.print(F("Bar30 (0x76) found on HW-617 Channel "));
+        Serial.println(ch);
+      }
+    }
+  }
 
   hw617Select(1); // Select Channel 1 on HW-617 for Pressure Sensor
   bar30Ok = bar30.init();
