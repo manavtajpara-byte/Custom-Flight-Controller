@@ -14,8 +14,8 @@
 #include <Servo.h>
 #include <math.h>
 
-// -------- Software I2C Pins (A3 = SDA, A4 = SCL) --------
-const uint8_t SDA_PIN = A3;
+// -------- Software I2C Pins (A5 = SDA, A4 = SCL) --------
+const uint8_t SDA_PIN = A5;
 const uint8_t SCL_PIN = A4;
 
 // -------- ESC Pins (D2 to D9) --------
